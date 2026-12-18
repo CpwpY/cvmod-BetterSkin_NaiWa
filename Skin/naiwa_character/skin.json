@@ -1,0 +1,137 @@
+{
+  "schema": "cv_skin",
+  "version": 1,
+  "id": "naiwa/character",
+  "name": "奶蛙",
+  "scope": "character",
+  "anims": {
+    "idle": {
+      "frames": [
+        "frames/idle_0.png",
+        "frames/idle_1.png",
+        "frames/idle_2.png",
+        "frames/idle_3.png",
+        "frames/idle_4.png",
+        "frames/idle_5.png"
+      ],
+      "fps": 5,
+      "loop": true
+    },
+    "attack": {
+      "frames": [
+        "frames/attack_0.png",
+        "frames/attack_1.png",
+        "frames/attack_2.png",
+        "frames/attack_3.png",
+        "frames/attack_4.png",
+        "frames/attack_5.png",
+        "frames/attack_6.png",
+        "frames/attack_7.png"
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "set": {
+      "frames": [
+        "frames/set_0.png",
+        "frames/set_1.png",
+        "frames/set_2.png",
+        "frames/set_3.png",
+        "frames/set_4.png",
+        "frames/set_5.png",
+        "frames/set_6.png",
+        "frames/set_7.png"
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "receive": {
+      "frames": [
+        "frames/receive_0.png",
+        "frames/receive_1.png",
+        "frames/receive_2.png",
+        "frames/receive_3.png",
+        "frames/receive_4.png",
+        "frames/receive_5.png"
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "jump": {
+      "frames": [
+        "frames/jump_0.png",
+        "frames/jump_1.png",
+        "frames/jump_2.png",
+        "frames/jump_3.png"
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "dash": {
+      "frames": [
+        "frames/dash_0.png",
+        "frames/dash_1.png",
+        "frames/dash_2.png",
+        "frames/dash_3.png"
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "defend": {
+      "frames": [
+        "frames/defend_0.png",
+        "frames/defend_1.png",
+        "frames/defend_2.png",
+        "frames/defend_3.png"
+      ],
+      "fps": 7,
+      "loop": true
+    },
+    "hit": {
+      "frames": [
+        "frames/hit_0.png",
+        "frames/hit_1.png",
+        "frames/hit_2.png",
+        "frames/hit_3.png"
+      ],
+      "fps": 12,
+      "loop": false
+    }
+  },
+  "visual_slots": {
+    "body": {
+      "mode": "anim",
+      "anim": "idle",
+      "scale": 1.16,
+      "offset": [
+        0,
+        -6
+      ],
+      "mirror_by_team": true
+    },
+    "outline": {
+      "mode": "hide"
+    },
+    "attack_fx": {
+      "mode": "hide"
+    },
+    "accessory": {
+      "mode": "hide"
+    }
+  },
+  "audio_slots": {
+    "attack": {
+      "file": "audio/laugh_attack.ogg",
+      "interrupt": true
+    },
+    "set": {
+      "file": "audio/laugh_set.ogg",
+      "interrupt": true
+    },
+    "receive": {
+      "file": "audio/laugh_receive.ogg",
+      "interrupt": true
+    }
+  },
+  "audio_policy": "interrupt_restart"
+}
