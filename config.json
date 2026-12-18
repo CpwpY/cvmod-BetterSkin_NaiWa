@@ -1,7 +1,7 @@
 {
     "mod_name": "BetterSkin_NaiWa",
     "display_name": "BetterSkin_NaiWa",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "author": "CPY",
     "description": "把玩家控制的角色换成奶蛙：全身贴图、扣球弯腰捧腹大笑用头顶球、传球捧腹大笑音波震球、接一传蹲地张手；扣球/传球/接一传音效换成奶蛙捧腹大笑（每次触发打断重播，不叠音）。自定义笑声只在玩家控制的角色触球时触发；其余角色保持原版、原声；球默认保持原样（可选开启球皮肤）。碰撞、判定、数值保持原版；不改角色配置，不是新角色。支持本地单人/训练完整体验；联机时其他玩家游戏本体带皮肤收发器（SkinTransceiver）时，也能看到你角色的奶蛙并听到笑声。",
     "aux_script": "BetterSkin_NaiWa.gd",
