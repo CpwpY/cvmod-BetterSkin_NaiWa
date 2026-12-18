@@ -15,6 +15,7 @@ var _api = null
 var _own_tr := false
 var _packs_ok := false
 var _bound: Dictionary = {}
+var _bound_ids: Dictionary = {}
 var _bound_ball_id := 0
 var _next_ms := 0
 var _ball_skin := false
@@ -38,6 +39,7 @@ func reset() -> void:
 		for key in _bound.keys():
 			_api.unbind_player(str(key))
 		_bound.clear()
+		_bound_ids.clear()
 		if _bound_ball_id != 0:
 			_api.unbind_ball()
 		_bound_ball_id = 0
@@ -83,6 +85,7 @@ func _disconnect_game() -> void:
 
 func _on_game_started() -> void:
 	_bound.clear()
+	_bound_ids.clear()
 	_bound_ball_id = 0
 	_next_ms = 0
 	_local_key = ""
@@ -116,6 +119,7 @@ func _tick() -> void:
 		if not _local_key.is_empty() and _bound.has(_local_key):
 			_api.unbind_player(_local_key)
 			_bound.erase(_local_key)
+			_bound_ids.erase(_local_key)
 		_local_key = lkey
 		_local_stable = 0
 		return
@@ -126,11 +130,18 @@ func _tick() -> void:
 	var bindings: Array = []
 	for p in targets:
 		var key := "%d:%d" % [int(p.team.id), int(p.index)]
+		var pid := int(p.get_instance_id())
 		if _bound.has(key):
-			continue
+			# 同一 key 但玩家节点被重建 / applier 丢失（例如从大厅/预开局进入正式游戏）→ 重新绑定
+			if int(_bound_ids.get(key, 0)) == pid and p.get_node_or_null("SkinApplier") != null:
+				continue
+			_api.unbind_player(key)
+			_bound.erase(key)
+			_bound_ids.erase(key)
 		var peer_id := _peer_of(p)
 		bindings.append({"player_key": key, "team": int(p.team.id), "idx": int(p.index), "peer_id": peer_id})
 		_bound[key] = true
+		_bound_ids[key] = pid
 	if not bindings.is_empty():
 		var r = _api.send_and_bind(CHAR_ID, bindings, [])
 		print(TAG, " bind local char=", bindings.size(), " ok=", r.get("ok", false), " key=", str(bindings[0].get("player_key", "")) if not bindings.is_empty() else "")
@@ -185,16 +196,16 @@ func _players() -> Array:
 
 
 func _local_player(players: Array):
-	# 玩家控制的角色：is_local 且处于 Player 状态（host 的 AI 队友为 AI 状态）
-	for p in players:
-		if p.get("is_local") != null and bool(p.is_local) and int(p.get("state", 0)) == 1:
-			return p
-	# 兜底：Game.cur_player
+	# 玩家控制的角色：Game.cur_player（联机=本地人类；训练/关卡=当前控制角色）
 	var g = get_node_or_null("/root/Game")
 	if g != null and g.get("cur_player") != null and is_instance_valid(g.cur_player):
 		var cp = g.cur_player
 		if cp.get("team") != null and cp.team != null:
 			return cp
+	# 兜底：is_local 且处于 Player 状态（host 的 AI 队友为 AI 状态）
+	for p in players:
+		if p.get("is_local") != null and bool(p.is_local) and int(p.get("state", 0)) == 1:
+			return p
 	# 兜底：找与本机 peer_id 相同的球员
 	var uid := 0
 	if multiplayer != null and multiplayer.has_multiplayer_peer():
