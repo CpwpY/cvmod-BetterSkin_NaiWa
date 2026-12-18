@@ -313,18 +313,7 @@ func _apply_character() -> void:
 			var tex := _load_texture(str(body_slot.get("file", "")))
 			if tex != null:
 				overlay.texture = tex
-		# 身体换皮时，默认隐藏原球描边/配件，避免原球残留；pack 显式 default 可保留。
-		for slot in ["outline", "accessory"]:
-			var sv: Dictionary = visual_slots.get(slot, {})
-			var m := str(sv.get("mode", "hide" if slot in ["outline", "accessory"] else "default"))
-			if m in ["hide", "default_hide"] or (not visual_slots.has(slot) and slot in ["outline", "accessory"]):
-				for n in _slot_nodes(slot, CHARACTER_VISUAL_DEFAULTS):
-					_save_node(n)
-					n.visible = false
-			elif m == "color":
-				for n in _slot_nodes(slot, CHARACTER_VISUAL_DEFAULTS):
-					_save_node(n)
-					n.modulate = _color(sv.get("color", sv.get("modulate", "#ffffff")))
+		# 只改 pack 明确包含的槽；未在 visual_slots 里出现的槽保持原版（不默认隐藏）。
 	# outline / accessory 显式颜色/隐藏（未在 body 换皮时也生效）
 	for slot in ["outline", "accessory"]:
 		if not visual_slots.has(slot):
