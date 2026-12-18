@@ -49,6 +49,9 @@ var _suppress_attack := false
 var _suppress_pass := false
 var _suppress_shoot := false
 var _attack_played := false
+var _attack_pending := false
+var _pass_muted := false
+var _saved_pass_stream: AudioStream = null
 var _ball_audio_nodes: Dictionary = {}
 var _ball_frames: Array = []
 
@@ -397,6 +400,8 @@ func _apply_character() -> void:
 				_connections.append([sig2, _on_anim_started])
 	state = "idle"
 	_set_state("idle")
+	_attack_pending = false
+	_attack_played = false
 
 
 func _apply_ball() -> void:
@@ -488,11 +493,11 @@ func _connect_signal(sig_name: String, cb: Callable) -> void:
 
 
 func _on_player_atk(_type = 0, _custom = false, _angle = Vector2.ZERO, _length = 0.0) -> void:
-	if state == "attack" and _attack_played:
+	# 触球瞬间：播放/重播笑声（不依赖动画起点）
+	_attack_pending = true
+	if _attack_played:
 		return
-	_set_state("attack")
-	_play_audio("attack")
-	_attack_played = true
+	_play_attack_audio()
 	var ball = RoundManager.ball if has_node("/root/RoundManager") else null
 	if ball != null:
 		if ball.get("shoot_ball") != null and ball.shoot_ball != null and is_instance_valid(ball.shoot_ball):
@@ -512,18 +517,26 @@ func _on_player_dig(_type = 0, _cancel = false, _angle = Vector2.ZERO, _length =
 	if ball != null and ball.get("pass_ball_audio") != null:
 		var pba = ball.pass_ball_audio
 		if pba != null and is_instance_valid(pba):
-			pba.stop()
+			# 本地原版“叮”声在信号之后才 play_rpc()；先静音这一帧，避免盖住奶蛙笑声，
+			# 延迟到本帧末恢复（其他角色不受影响）。
+			if not _pass_muted:
+				_pass_muted = true
+				_saved_pass_stream = pba.stream if "stream" in pba else null
+				pba.set_meta("_skin_saved_volume_db", pba.volume_db)
+				pba.volume_db = -80.0
+				pba.stop()
+				_restore_pass_volume.call_deferred(pba)
 
 
 func _on_anim_started(anim_name: String = "") -> void:
 	if scope != "character":
 		return
 	if anim_name == "Atk":
+		# 动画起点只切动作；笑声等真正触球（on_player_atk 或 ball.atker==self）再播。
+		_attack_played = false
+		_attack_pending = true
 		if state != "attack":
 			_set_state("attack")
-		if not _attack_played:
-			_play_audio("attack")
-			_attack_played = true
 
 
 func _on_player_defend(on = false) -> void:
@@ -544,8 +557,13 @@ func _on_player_dash(_dir = Vector2.ZERO) -> void:
 
 
 func _on_atk_over(on = false) -> void:
-	if not bool(on) and state == "attack":
+	if not bool(on):
 		_attack_played = false
+		_attack_pending = false
+		if state == "attack":
+			_set_state("idle")
+	elif bool(on):
+		_attack_pending = false
 		_set_state("idle")
 
 
@@ -584,6 +602,11 @@ func _anim_loop(s: String) -> bool:
 func _process(delta: float) -> void:
 	if not applied:
 		return
+	if scope == "character" and _attack_pending and not _attack_played:
+		# 远端/非主机没有 on_player_atk：用同步过来的 ball.atker 判断真正触球
+		var ball = RoundManager.ball if has_node("/root/RoundManager") else null
+		if ball != null and ball.get("atker") != null and ball.atker == target:
+			_play_attack_audio()
 	if frames.is_empty() or state.is_empty() or not frames.has(state):
 		return
 	var arr: Array = frames[state]
@@ -642,3 +665,19 @@ func _play_audio(slot: String) -> void:
 				n.stream = st
 			if n.has_method("play"):
 				n.play()
+
+
+func _play_attack_audio() -> void:
+	if _attack_played:
+		return
+	_play_audio("attack")
+	_attack_played = true
+
+
+func _restore_pass_volume(pba) -> void:
+	if is_instance_valid(pba):
+		if pba.has_meta("_skin_saved_volume_db"):
+			pba.volume_db = float(pba.get_meta("_skin_saved_volume_db"))
+			pba.remove_meta("_skin_saved_volume_db")
+	_pass_muted = false
+	_saved_pass_stream = null
