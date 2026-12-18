@@ -1,0 +1,47 @@
+{
+  "schema": "cv_skin",
+  "version": 1,
+  "id": "naiwa/ball",
+  "name": "奶蛙球",
+  "scope": "ball",
+  "anims": {
+    "idle": {
+      "frames": [
+        "frames/ball_idle_0.png",
+        "frames/ball_idle_1.png",
+        "frames/ball_idle_2.png",
+        "frames/ball_idle_3.png",
+        "frames/ball_idle_4.png",
+        "frames/ball_idle_5.png"
+      ],
+      "fps": 10,
+      "loop": true
+    }
+  },
+  "visual_slots": {
+    "body": {
+      "mode": "anim",
+      "anim": "idle",
+      "scale": 1.1
+    },
+    "tail": {
+      "mode": "color",
+      "color": "#FFD45A"
+    },
+    "target": {
+      "mode": "color",
+      "color": "#FF8A00"
+    }
+  },
+  "audio_slots": {
+    "pass": {
+      "file": "audio/ball_laugh.ogg",
+      "interrupt": true
+    },
+    "shoot": {
+      "file": "audio/ball_laugh.ogg",
+      "interrupt": true
+    }
+  },
+  "audio_policy": "interrupt_restart"
+}
