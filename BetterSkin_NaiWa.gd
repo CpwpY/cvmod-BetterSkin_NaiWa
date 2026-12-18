@@ -17,9 +17,10 @@ var _packs_ok := false
 var _bound: Dictionary = {}
 var _bound_ball_id := 0
 var _next_ms := 0
-var _apply_to := "self"
-var _ball_skin := true
+var _ball_skin := false
 var _connected := false
+var _local_key := ""
+var _local_stable := 0
 
 
 func apply(mod_root: String) -> void:
@@ -51,8 +52,7 @@ func reset() -> void:
 
 
 func _read_config() -> void:
-	_apply_to = "self"
-	_ball_skin = true
+	_ball_skin = false
 	var p := _root.path_join("config.json")
 	if not FileAccess.file_exists(p):
 		return
@@ -62,10 +62,7 @@ func _read_config() -> void:
 	var data = JSON.parse_string(f.get_as_text())
 	f.close()
 	if data is Dictionary:
-		var m := str(data.get("apply_to", "self")).strip_edges().to_lower()
-		if m in ["self", "team", "all"]:
-			_apply_to = m
-		_ball_skin = bool(data.get("ball_skin", true))
+		_ball_skin = bool(data.get("ball_skin", false))
 
 
 func _connect_game() -> void:
@@ -88,6 +85,8 @@ func _on_game_started() -> void:
 	_bound.clear()
 	_bound_ball_id = 0
 	_next_ms = 0
+	_local_key = ""
+	_local_stable = 0
 
 
 func _process(_delta: float) -> void:
@@ -111,6 +110,18 @@ func _tick() -> void:
 	var local = _local_player(players)
 	if local == null:
 		return
+	var lkey := "%d:%d" % [int(local.team.id), int(local.index)]
+	if lkey != _local_key:
+		# 玩家控制角色切换：先解绑旧角色，并且等新角色稳定 2 个 tick 再绑，避免开场瞬时绑错。
+		if not _local_key.is_empty() and _bound.has(_local_key):
+			_api.unbind_player(_local_key)
+			_bound.erase(_local_key)
+		_local_key = lkey
+		_local_stable = 0
+		return
+	_local_stable += 1
+	if _local_stable < 1:
+		return
 	var targets := _targets(players, local)
 	var bindings: Array = []
 	for p in targets:
@@ -122,7 +133,7 @@ func _tick() -> void:
 		_bound[key] = true
 	if not bindings.is_empty():
 		var r = _api.send_and_bind(CHAR_ID, bindings, [])
-		print(TAG, " bind chars=", bindings.size(), " ok=", r.get("ok", false), " target=", _apply_to)
+		print(TAG, " bind local char=", bindings.size(), " ok=", r.get("ok", false), " key=", str(bindings[0].get("player_key", "")) if not bindings.is_empty() else "")
 	_apply_ball()
 
 
@@ -174,10 +185,17 @@ func _players() -> Array:
 
 
 func _local_player(players: Array):
+	# 玩家控制的角色：is_local 且处于 Player 状态（host 的 AI 队友为 AI 状态）
+	for p in players:
+		if p.get("is_local") != null and bool(p.is_local) and int(p.get("state", 0)) == 1:
+			return p
+	# 兜底：Game.cur_player
 	var g = get_node_or_null("/root/Game")
 	if g != null and g.get("cur_player") != null and is_instance_valid(g.cur_player):
-		return g.cur_player
-	# 联机：优先找与本机 peer_id 相同的球员
+		var cp = g.cur_player
+		if cp.get("team") != null and cp.team != null:
+			return cp
+	# 兜底：找与本机 peer_id 相同的球员
 	var uid := 0
 	if multiplayer != null and multiplayer.has_multiplayer_peer():
 		uid = int(multiplayer.get_unique_id())
@@ -188,14 +206,7 @@ func _local_player(players: Array):
 
 
 func _targets(players: Array, local) -> Array:
-	if _apply_to == "all":
-		return players
-	var out: Array = []
-	if _apply_to == "team":
-		for p in players:
-			if int(p.team.id) == int(local.team.id):
-				out.append(p)
-		return out
+	# 只给玩家控制的角色装皮肤；其余角色保持原版视觉与原版音效
 	return [local]
 
 
