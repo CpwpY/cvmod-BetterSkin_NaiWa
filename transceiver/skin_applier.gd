@@ -54,6 +54,10 @@ var _pass_muted := false
 var _saved_pass_stream: AudioStream = null
 var _ball_audio_nodes: Dictionary = {}
 var _ball_frames: Array = []
+## 0.72.10 完美格挡：原版身体闪光打在已被皮肤隐藏的 %Sprite2D 上，且皮肤 overlay 的 z=100 会盖住官方 PerfectLine。
+## 因此记下 overlay 原始自调制色，监听官方 on_perfect_block_result 在皮肤上重放同款金/灰闪光，并在应用期间提高官方描边层级。
+var _overlay_base_self_modulate: Color = Color.WHITE
+var _perfect_flash_tween: Tween = null
 
 
 func apply(t: Node, sc: String, p: Dictionary) -> bool:
@@ -89,6 +93,9 @@ func apply(t: Node, sc: String, p: Dictionary) -> bool:
 
 func cleanup() -> void:
 	set_process(false)
+	if _perfect_flash_tween != null and _perfect_flash_tween.is_valid():
+		_perfect_flash_tween.kill()
+	_perfect_flash_tween = null
 	for pair in _connections:
 		var sig = pair[0]
 		var cb = pair[1]
@@ -231,6 +238,10 @@ func _save_node(n: Node) -> void:
 		d["scale"] = n.scale
 	if "self_modulate" in n:
 		d["self_modulate"] = n.self_modulate
+	if "z_index" in n:
+		d["z_index"] = n.z_index
+	if "z_as_relative" in n:
+		d["z_as_relative"] = n.z_as_relative
 	if "stream" in n:
 		d["stream"] = n.stream
 	_saved_nodes[n] = d
@@ -249,6 +260,10 @@ func _restore_node(n: Node, d: Dictionary) -> void:
 		n.scale = d["scale"]
 	if d.has("self_modulate") and "self_modulate" in n:
 		n.self_modulate = d["self_modulate"]
+	if d.has("z_index") and "z_index" in n:
+		n.z_index = d["z_index"]
+	if d.has("z_as_relative") and "z_as_relative" in n:
+		n.z_as_relative = d["z_as_relative"]
 	if d.has("stream") and "stream" in n:
 		n.stream = d["stream"]
 	_remove_meta(n)
@@ -312,6 +327,20 @@ func _apply_character() -> void:
 			overlay.modulate = _color(body_slot["modulate"])
 		elif body_slot.has("color"):
 			overlay.self_modulate = _color(body_slot["color"])
+		_overlay_base_self_modulate = overlay.self_modulate
+		# 0.72.10：官方 PerfectLine 默认 z=0，皮肤 overlay z=100 会把它盖住；只在套皮肤期间把官方线提到皮肤之上。
+		var pl: CanvasItem = null
+		var defend_node: Node = target.get_node_or_null("%Defend")
+		if defend_node == null:
+			defend_node = target.get_node_or_null("Defend")
+		if defend_node != null:
+			pl = defend_node.get_node_or_null("%PerfectLine") as CanvasItem
+			if pl == null:
+				pl = defend_node.get_node_or_null("PerfectLine") as CanvasItem
+		if pl != null:
+			_save_node(pl)
+			pl.z_as_relative = true
+			pl.z_index = maxi(pl.z_index, 101)
 		if body_mode == "texture":
 			var tex := _load_texture(str(body_slot.get("file", "")))
 			if tex != null:
@@ -391,6 +420,7 @@ func _apply_character() -> void:
 	_connect_signal("on_player_jump", _on_player_jump)
 	_connect_signal("on_player_dash", _on_player_dash)
 	_connect_signal("on_atk_over", _on_atk_over)
+	_connect_signal("on_perfect_block_result", _on_perfect_block_result)
 	if target != null:
 		var ap = target.get_node_or_null("%AnimationPlayer")
 		if ap != null and ap.has_signal("animation_started"):
@@ -544,6 +574,20 @@ func _on_player_defend(on = false) -> void:
 		_set_state("defend")
 	elif not bool(on) and state == "defend":
 		_set_state("idle")
+
+
+## 0.72.10 完美格挡反馈：与 Player.play_perfect_block_feedback 的官方闪光同色同时长，但作用在皮肤 overlay 上。
+## 成功金色 (1.0,0.84,0.25)，失败灰色 (0.35,0.35,0.4)；0.08s 达到闪光色、0.32s 回原色。
+func _on_perfect_block_result(success: bool = false) -> void:
+	if scope != "character" or not is_instance_valid(overlay):
+		return
+	if _perfect_flash_tween != null and _perfect_flash_tween.is_valid():
+		_perfect_flash_tween.kill()
+	overlay.self_modulate = _overlay_base_self_modulate
+	_perfect_flash_tween = create_tween()
+	var flash := Color(1.0, 0.84, 0.25) if success else Color(0.35, 0.35, 0.4)
+	_perfect_flash_tween.tween_property(overlay, "self_modulate", flash, 0.08)
+	_perfect_flash_tween.tween_property(overlay, "self_modulate", _overlay_base_self_modulate, 0.32)
 
 
 func _on_player_jump(_value = 0.0) -> void:
