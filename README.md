@@ -2,11 +2,25 @@
 
 把《赛博排球》里**玩家控制的角色**变成奶蛙：贴图、动作、音效一起换；其余角色保持原版、原声；球默认保持原样。碰撞和判定保持原版。
 
-作者：CPY；版本 0.1.5；适配 0.70 及以上（0.1.5 重点适配 0.72.10 完美格挡反馈）。
+作者：CPY；版本 **0.2.0，适配 0.73.0**（0.73运行时/Android真机边界见下；0.1.5为0.72.10历史适配）。
 
 ---
 
-## 0.1.5 更新（0.72.10 完美格挡反馈适配）
+## 0.2.0 更新（0.73.0 完美拦网 Glow / modulate 适配）
+
+0.73.0 默认开启 Glow 时，完美拦网成功后官方不再置 `defend.perfect_outline` / 显示 `%PerfectLine`，而是把 `%Defend.modulate` 设为 `2.6` 发光、0.5s 后再用0.25s淡回白色；0.73 的 `_clear_perfect_outline()` 会把 `defend.modulate` 复位白色。防连垫锁也由0.6s缩短为0.15s。本版只改皮肤视觉适配，不改玩法：
+
+- **默认 Glow 与皮肤共存**：皮肤 overlay 仍以 z=100 盖在原版身体/防御层之上；官方对 `%Defend` 的 2.6 Glow 由游戏照常播放，本 mod 不写、不杀它的 Tween、不清它的 modulate。奶蛙自己的 overlay 金/灰闪光（成功金 `(1,.84,.25)` 0.08s→0.32s回原；失败灰 `(.35,.35,.4)`）继续在 `on_perfect_block_result` 时作用于皮肤上，因此即使原版 Defend 被皮肤遮挡，奶蛙仍能看到成功后金闪/失败灰闪，且不会覆盖或提前结束官方 Glow。
+- **Glow 关闭时**：官方仍走 PerfectLine 成功描边；0.1.5 的 `%PerfectLine` z→101 提升保留，官方描边仍显示在皮肤 overlay 之上。
+- **皮肤自定义 `%Defend.modulate` 保护**：SkinApplier 现在保存 `%Defend`；如果某个通用 SkinTransceiver 皮肤通过 `visual_slots.defend` 给 `%Defend` 设了自定义色，官方 Glow/清理把它复位成白色后，会自动补回皮肤自定义色（等官方发光/淡出结束再补回，不截断官方Glow）；卸下皮肤恢复原值。奶蛙自带 skin.json 没有自定义 defend 着色，因此该保护对奶蛙本身透明。
+- **0.15s 垫球锁/判定不变**：本 mod 不读写锁计时、不改后排规则/Glow开关；0.73 防连垫锁为官方0.15s。
+- **0.73运行时接口修复**：0.73 `%AtkAudio` 改为 `MoreAudio`（纯 AudioStreamPlayer，无 `visible/modulate`），`_save_node/_restore_node` 改为只保存/恢复节点实际拥有的属性，套皮肤不再对音频节点报 Invalid access；`_local_player` 去掉旧的 `Player.get("state",默认)` 两参调用（0.73 Object.get只收1参，会刷SCRIPT ERROR），改用单参 `p.get("state")`。修复后启动/绑定/音效抑制无脚本错误。
+- **其他**：贴图/动画/音效/笑容触发/README架构/球默认原版/设置均保留；0.73本地化文本与比赛设置、皮肤收发器/后端未发现破坏性变化。旧0.1.5的0.6s锁描述为0.72历史。
+- **验证（真实 Steam 0.73.0）**：`game.exe v0.73.0` 真实 headless（D隔离 appdata；`_mod_legacy_07210/runs/ac_naiwa_steam073_a/game.out`）加载0.2.0并自动套皮肤：`%PerfectLine z=101`, overlay z100；成功：官方 `%Defend.modulate=(2.6,2.6,2.6,1)`→淡出中间值→白，皮肤 overlay `self_modulate` 约5帧金闪 `(1,0.8667,0.375,1)` 后回白，无overlay缺闪/清坏Glow；失败：Defend modulate保持白，overlay约5帧灰闪 `(0.3568,0.3568,0.4063,1)` 后回白；自定义defend色在官方复位白时自动补回、Glow期间保持2.6不被自定义截断、Glow回白后再补回；cleanup恢复原白并释放overlay。全程无SCRIPT ERROR/Invalid/Parse。**Android 0.73.0实体真机/触屏/肉眼听感未测**。
+
+---
+
+## 0.1.5 更新（0.72.10 完美格挡反馈适配；历史）
 
 0.72.10 的完美格挡成功时会显示金色描边/闪光、失败时会闪一下灰色。奶蛙皮肤的身体 overlay 原本会盖住新描边，而原版闪光又打在已被皮肤隐藏的原版身体上。0.1.5 只补视觉反馈，不动玩法：
 
