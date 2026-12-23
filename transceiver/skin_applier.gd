@@ -58,6 +58,12 @@ var _ball_frames: Array = []
 ## 因此记下 overlay 原始自调制色，监听官方 on_perfect_block_result 在皮肤上重放同款金/灰闪光，并在应用期间提高官方描边层级。
 var _overlay_base_self_modulate: Color = Color.WHITE
 var _perfect_flash_tween: Tween = null
+## 0.73.0：默认 Glow 成功时官方改 %Defend.modulate=2.6→白，且官方 _clear_perfect_outline() 会把 modulate 复位白。
+## 记下 %Defend 与皮肤自定义的 defend 着色；仅当皮肤确实自定义了非白 modulate 时，在官方发光结束/被复位后补回，
+## 不干扰官方 Glow 本身。奶蛙自带皮肤未自定义 defend 颜色，此保护对其透明，仅保护通用 SkinTransceiver 皮肤。
+var _defend_node: CanvasItem = null
+var _defend_custom_modulate: Color = Color.WHITE
+var _defend_has_custom_modulate := false
 
 
 func apply(t: Node, sc: String, p: Dictionary) -> bool:
@@ -96,6 +102,8 @@ func cleanup() -> void:
 	if _perfect_flash_tween != null and _perfect_flash_tween.is_valid():
 		_perfect_flash_tween.kill()
 	_perfect_flash_tween = null
+	_defend_node = null
+	_defend_has_custom_modulate = false
 	for pair in _connections:
 		var sig = pair[0]
 		var cb = pair[1]
@@ -231,7 +239,13 @@ func _slot_nodes(slot: String, defaults: Dictionary) -> Array:
 func _save_node(n: Node) -> void:
 	if not is_instance_valid(n) or _saved_nodes.has(n):
 		return
-	var d := {"visible": n.visible, "modulate": n.modulate if "modulate" in n else Color.WHITE}
+	# 0.73：%AtkAudio 为 MoreAudio（纯 AudioStreamPlayer，不是 CanvasItem），没有 visible/modulate；
+	# 只保存节点实际拥有的属性，避免套皮肤时对音频节点报 Invalid access。
+	var d: Dictionary = {}
+	if "visible" in n:
+		d["visible"] = n.visible
+	if "modulate" in n:
+		d["modulate"] = n.modulate
 	if "texture" in n:
 		d["texture"] = n.texture
 	if "scale" in n:
@@ -250,9 +264,9 @@ func _save_node(n: Node) -> void:
 func _restore_node(n: Node, d: Dictionary) -> void:
 	if not is_instance_valid(n):
 		return
-	if d.has("visible"):
+	if d.has("visible") and "visible" in n:
 		n.visible = d["visible"]
-	if d.has("modulate"):
+	if d.has("modulate") and "modulate" in n:
 		n.modulate = d["modulate"]
 	if d.has("texture") and "texture" in n:
 		n.texture = d["texture"]
@@ -334,6 +348,9 @@ func _apply_character() -> void:
 		if defend_node == null:
 			defend_node = target.get_node_or_null("Defend")
 		if defend_node != null:
+			_save_node(defend_node)
+			_defend_node = defend_node as CanvasItem
+			_defend_has_custom_modulate = false
 			pl = defend_node.get_node_or_null("%PerfectLine") as CanvasItem
 			if pl == null:
 				pl = defend_node.get_node_or_null("PerfectLine") as CanvasItem
@@ -394,6 +411,12 @@ func _apply_character() -> void:
 				n.visible = false
 			elif m in ["color", "modulate"]:
 				n.modulate = _color(sv.get("color", sv.get("modulate", "#ffffff")))
+	if _defend_node != null and is_instance_valid(_defend_node) and visual_slots.has("defend"):
+		var dv: Dictionary = visual_slots.get("defend", {})
+		var dm := str(dv.get("mode", "default"))
+		if dm in ["color", "modulate"]:
+			_defend_has_custom_modulate = true
+			_defend_custom_modulate = _defend_node.modulate
 	# 角色音效
 	if not audio_slots.is_empty():
 		audio_player = AudioStreamPlayer.new()
@@ -646,6 +669,7 @@ func _anim_loop(s: String) -> bool:
 func _process(delta: float) -> void:
 	if not applied:
 		return
+	_maintain_defend_modulate()
 	if scope == "character" and _attack_pending and not _attack_played:
 		# 远端/非主机没有 on_player_atk：用同步过来的 ball.atker 判断真正触球
 		var ball = RoundManager.ball if has_node("/root/RoundManager") else null
@@ -670,6 +694,18 @@ func _process(delta: float) -> void:
 					_set_state("idle")
 					return
 		_update_visual()
+
+
+## 0.73.0：皮肤若自定义了 %Defend 的 modulate，官方 Glow 会把 2.6→白，官方/回放清理还会直接复位白。
+## 只等官方调制回到白色后再补回皮肤自定义色；因此不会截断官方 Glow 的 2.6 发光或淡出。
+func _maintain_defend_modulate() -> void:
+	if not _defend_has_custom_modulate or _defend_custom_modulate == Color.WHITE:
+		return
+	if _defend_node == null or not is_instance_valid(_defend_node):
+		return
+	if _defend_node.modulate != Color.WHITE:
+		return
+	_defend_node.modulate = _defend_custom_modulate
 
 
 func _update_visual() -> void:
