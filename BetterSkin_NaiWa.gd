@@ -204,7 +204,7 @@ func _local_player(players: Array):
 			return cp
 	# 兜底：is_local 且处于 Player 状态（host 的 AI 队友为 AI 状态）
 	for p in players:
-		if p.get("is_local") != null and bool(p.is_local) and int(p.get("state", 0)) == 1:
+		if p.get("is_local") != null and bool(p.is_local) and int(p.get("state")) == 1:
 			return p
 	# 兜底：找与本机 peer_id 相同的球员
 	var uid := 0
